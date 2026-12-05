@@ -157,4 +157,4 @@ namespace McDonaldsSimulation.Simulation
             return p0 * Math.Pow(a, c) * rho / (Factorial(c) * Math.Pow(1.0 - rho, 2));
         }
     }
-}
+}////kjsdf
