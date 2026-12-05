@@ -1,0 +1,207 @@
+
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:QueueModelingGUI.ViewModels"
+        xmlns:conv="using:QueueModelingGUI.Converters"
+        x:Class="QueueModelingGUI.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="McDonald's Customer Flow Simulation"
+        Width="850" Height="650">
+
+    <Window.Resources>
+        <conv:BoolToVisibilityConverter x:Key="BoolToVis"/>
+    </Window.Resources>
+
+    <Window.DataContext>
+        <vm:MainWindowViewModel/>
+    </Window.DataContext>
+
+    <Grid Margin="20" ColumnDefinitions="*, *">
+
+        <!-- LEFT COLUMN: INPUTS -->
+        <StackPanel Grid.Column="0"
+                    Margin="0,0,20,0"
+                    Spacing="15">
+
+            <TextBlock Text="CUSTOMER FLOW SIMULATION"
+                       FontSize="20"
+                       FontWeight="Bold"/>
+
+            <TextBlock Text="McDonald's Nazimabad Branch"
+                       FontSize="14"
+                       Foreground="Gray"/>
+
+            <Separator/>
+
+            <!-- MODEL SELECTION -->
+            <StackPanel Spacing="5">
+                <TextBlock Text="Queueing Model:"
+                           FontWeight="Bold"/>
+
+                <ComboBox ItemsSource="{Binding QueueModels}"
+                          SelectedIndex="{Binding SelectedModelIndex, Mode=TwoWay}"
+                          HorizontalAlignment="Stretch"/>
+            </StackPanel>
+
+            <!-- NUMBER OF SERVERS -->
+            <StackPanel Spacing="5"
+                        IsVisible="{Binding ShowNumServers}">
+
+                <TextBlock Text="Number of Servers (c):"
+                           FontWeight="Bold"/>
+
+                <TextBox PlaceholderText="Enter number of servers"
+                         Text="{Binding NumServers, Mode=TwoWay}"/>
+            </StackPanel>
+
+            <!-- TIME UNIT -->
+            <StackPanel Spacing="5">
+                <TextBlock Text="Time Unit:"
+                           FontWeight="Bold"/>
+
+                <ComboBox ItemsSource="{Binding TimeUnits}"
+                          SelectedIndex="{Binding SelectedTimeUnitIndex, Mode=TwoWay}"
+                          HorizontalAlignment="Stretch"/>
+            </StackPanel>
+
+            <!-- ARRIVAL INPUTS -->
+            <GroupBox Header="Arrival Data">
+                <StackPanel Spacing="5" Margin="5">
+
+                    <ComboBox ItemsSource="{Binding ArrivalFormats}"
+                              SelectedIndex="{Binding SelectedArrivalIndex, Mode=TwoWay}"
+                              HorizontalAlignment="Stretch"/>
+
+                    <Grid ColumnDefinitions="*, Auto"
+                          Margin="0,5,0,0">
+
+                        <TextBox Grid.Column="0"
+                                 PlaceholderText="Value 1"
+                                 Text="{Binding ArrivalInputA, Mode=TwoWay}"/>
+
+                        <TextBox Grid.Column="1"
+                                 PlaceholderText="Value 2"
+                                 Text="{Binding ArrivalInputB, Mode=TwoWay}"
+                                 Margin="10,0,0,0"
+                                 IsVisible="{Binding ShowArrivalBoxB, Converter={StaticResource BoolToVis}}"/>
+                    </Grid>
+
+                </StackPanel>
+            </GroupBox>
+
+            <!-- SERVICE INPUTS -->
+            <GroupBox Header="Service Data">
+                <StackPanel Spacing="5" Margin="5">
+
+                    <ComboBox ItemsSource="{Binding ServiceFormats}"
+                              SelectedIndex="{Binding SelectedServiceIndex, Mode=TwoWay}"
+                              HorizontalAlignment="Stretch"/>
+
+                    <Grid ColumnDefinitions="*, Auto"
+                          Margin="0,5,0,0">
+
+                        <TextBox Grid.Column="0"
+                                 PlaceholderText="Value 1"
+                                 Text="{Binding ServiceInputA, Mode=TwoWay}"/>
+
+                        <TextBox Grid.Column="1"
+                                 PlaceholderText="Value 2"
+                                 Text="{Binding ServiceInputB, Mode=TwoWay}"
+                                 Margin="10,0,0,0"
+                                 IsVisible="{Binding ShowServiceBoxB, Converter={StaticResource BoolToVis}}"/>
+                    </Grid>
+
+                </StackPanel>
+            </GroupBox>
+
+            <!-- CALCULATE BUTTON -->
+            <Button Content="CALCULATE QUEUE"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center"
+                    Padding="10"
+                    Margin="0,10,0,0"
+                    Click="CalculateButton_Click"
+                    Background="#2196F3"
+                    Foreground="White"/>
+
+        </StackPanel>
+
+        <!-- RIGHT COLUMN: RESULTS -->
+        <Border Grid.Column="1"
+                Background="#F5F5F5"
+                CornerRadius="8"
+                Padding="20">
+
+            <StackPanel Spacing="15">
+
+                <TextBlock Text="RESULTS"
+                           FontSize="18"
+                           FontWeight="Bold"
+                           Margin="0,0,0,10"/>
+
+                <Grid ColumnDefinitions="*, *"
+                      RowDefinitions="Auto, Auto, Auto, Auto, Auto, Auto"
+                      RowSpacing="10">
+
+                    <TextBlock Grid.Row="0"
+                               Grid.Column="0"
+                               Text="Utilization (ρ):"/>
+
+                    <TextBlock Grid.Row="0"
+                               Grid.Column="1"
+                               Text="{Binding Rho}"
+                               FontWeight="Bold"/>
+
+                    <TextBlock Grid.Row="1"
+                               Grid.Column="0"
+                               Text="Probability (P₀):"/>
+
+                    <TextBlock Grid.Row="1"
+                               Grid.Column="1"
+                               Text="{Binding P0}"
+                               FontWeight="Bold"/>
+
+                    <TextBlock Grid.Row="2"
+                               Grid.Column="0"
+                               Text="Average Queue (Lq):"/>
+
+                    <TextBlock Grid.Row="2"
+                               Grid.Column="1"
+                               Text="{Binding Lq}"
+                               FontWeight="Bold"/>
+
+                    <TextBlock Grid.Row="3"
+                               Grid.Column="0"
+                               Text="Average System (Ls):"/>
+
+                    <TextBlock Grid.Row="3"
+                               Grid.Column="1"
+                               Text="{Binding Ls}"
+                               FontWeight="Bold"/>
+
+                    <TextBlock Grid.Row="4"
+                               Grid.Column="0"
+                               Text="Waiting Time (Wq):"/>
+
+                    <TextBlock Grid.Row="4"
+                               Grid.Column="1"
+                               Text="{Binding Wq}"
+                               FontWeight="Bold"/>
+
+                    <TextBlock Grid.Row="5"
+                               Grid.Column="0"
+                               Text="System Time (Ws):"/>
+
+                    <TextBlock Grid.Row="5"
+                               Grid.Column="1"
+                               Text="{Binding Ws}"
+                               FontWeight="Bold"/>
+
+                </Grid>
+
+            </StackPanel>
+
+        </Border>
+
+    </Grid>
+</Window>
