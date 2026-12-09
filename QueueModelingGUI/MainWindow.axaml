@@ -1,207 +1,925 @@
-
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:QueueModelingGUI.ViewModels"
-        xmlns:conv="using:QueueModelingGUI.Converters"
+        xmlns:models="using:QueueModelingGUI.Models"
+        xmlns:controls="using:QueueModelingGUI.Controls"
         x:Class="QueueModelingGUI.MainWindow"
         x:DataType="vm:MainWindowViewModel"
-        Title="McDonald's Customer Flow Simulation"
-        Width="850" Height="650">
-
-    <Window.Resources>
-        <conv:BoolToVisibilityConverter x:Key="BoolToVis"/>
-    </Window.Resources>
+        Title="McDonald's Customer Flow Simulation — Nazimabad Branch"
+        Width="1320"
+        Height="840"
+        MinWidth="1040"
+        MinHeight="680"
+        WindowStartupLocation="CenterScreen">
 
     <Window.DataContext>
         <vm:MainWindowViewModel/>
     </Window.DataContext>
 
-    <Grid Margin="20" ColumnDefinitions="*, *">
+    <Grid RowDefinitions="Auto, Auto, *">
 
-        <!-- LEFT COLUMN: INPUTS -->
-        <StackPanel Grid.Column="0"
-                    Margin="0,0,20,0"
-                    Spacing="15">
+        <!-- TOP HEADER & SIMULATION CONTROL BAR -->
+        <Border Grid.Row="0"
+                Background="#0F172A"
+                BorderBrush="#1E293B"
+                BorderThickness="0,0,0,1"
+                Padding="20,14">
+            <Grid ColumnDefinitions="*, Auto">
 
-            <TextBlock Text="CUSTOMER FLOW SIMULATION"
-                       FontSize="20"
-                       FontWeight="Bold"/>
-
-            <TextBlock Text="McDonald's Nazimabad Branch"
-                       FontSize="14"
-                       Foreground="Gray"/>
-
-            <Separator/>
-
-            <!-- MODEL SELECTION -->
-            <StackPanel Spacing="5">
-                <TextBlock Text="Queueing Model:"
-                           FontWeight="Bold"/>
-
-                <ComboBox ItemsSource="{Binding QueueModels}"
-                          SelectedIndex="{Binding SelectedModelIndex, Mode=TwoWay}"
-                          HorizontalAlignment="Stretch"/>
-            </StackPanel>
-
-            <!-- NUMBER OF SERVERS -->
-            <StackPanel Spacing="5"
-                        IsVisible="{Binding ShowNumServers}">
-
-                <TextBlock Text="Number of Servers (c):"
-                           FontWeight="Bold"/>
-
-                <TextBox PlaceholderText="Enter number of servers"
-                         Text="{Binding NumServers, Mode=TwoWay}"/>
-            </StackPanel>
-
-            <!-- TIME UNIT -->
-            <StackPanel Spacing="5">
-                <TextBlock Text="Time Unit:"
-                           FontWeight="Bold"/>
-
-                <ComboBox ItemsSource="{Binding TimeUnits}"
-                          SelectedIndex="{Binding SelectedTimeUnitIndex, Mode=TwoWay}"
-                          HorizontalAlignment="Stretch"/>
-            </StackPanel>
-
-            <!-- ARRIVAL INPUTS -->
-            <GroupBox Header="Arrival Data">
-                <StackPanel Spacing="5" Margin="5">
-
-                    <ComboBox ItemsSource="{Binding ArrivalFormats}"
-                              SelectedIndex="{Binding SelectedArrivalIndex, Mode=TwoWay}"
-                              HorizontalAlignment="Stretch"/>
-
-                    <Grid ColumnDefinitions="*, Auto"
-                          Margin="0,5,0,0">
-
-                        <TextBox Grid.Column="0"
-                                 PlaceholderText="Value 1"
-                                 Text="{Binding ArrivalInputA, Mode=TwoWay}"/>
-
-                        <TextBox Grid.Column="1"
-                                 PlaceholderText="Value 2"
-                                 Text="{Binding ArrivalInputB, Mode=TwoWay}"
-                                 Margin="10,0,0,0"
-                                 IsVisible="{Binding ShowArrivalBoxB, Converter={StaticResource BoolToVis}}"/>
-                    </Grid>
-
+                <!-- Brand Identity & Active Model Pill -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+                    <Border Background="#F97316"
+                            CornerRadius="10"
+                            Width="44"
+                            Height="44">
+                        <PathIcon Data="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"
+                                  Foreground="White"
+                                  Width="22"
+                                  Height="22"/>
+                    </Border>
+                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <TextBlock Text="McDonald's Customer Flow Simulation"
+                                       FontSize="19"
+                                       FontWeight="Bold"
+                                       Foreground="#FFFFFF"/>
+                            <Border Background="#1E293B"
+                                    BorderBrush="#334155"
+                                    BorderThickness="1"
+                                    CornerRadius="12"
+                                    Padding="10,2"
+                                    VerticalAlignment="Center">
+                                <TextBlock Text="{Binding CurrentModelName}"
+                                           FontSize="11"
+                                           FontWeight="Bold"
+                                           Foreground="#F97316"/>
+                            </Border>
+                        </StackPanel>
+                        <TextBlock Text="McDonald's Nazimabad Branch  ·  Queueing &amp; Discrete-Event Modeling"
+                                   FontSize="12"
+                                   Foreground="#94A3B8"/>
+                    </StackPanel>
                 </StackPanel>
-            </GroupBox>
 
-            <!-- SERVICE INPUTS -->
-            <GroupBox Header="Service Data">
-                <StackPanel Spacing="5" Margin="5">
+                <!-- Simulation Clock & Transport Buttons -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                    <Border Background="#162033"
+                            BorderBrush="#273549"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="12,6">
+                        <StackPanel Spacing="4">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Text="{Binding SimulationStatusLabel}"
+                                           FontSize="12"
+                                           FontWeight="Bold"
+                                           Foreground="#F97316"/>
+                                <TextBlock Text="|"
+                                           FontSize="12"
+                                           Foreground="#475569"/>
+                                <TextBlock Text="{Binding SimulationClockDisplay}"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           Foreground="#E2E8F0"/>
+                            </StackPanel>
+                            <ProgressBar Minimum="0"
+                                         Maximum="100"
+                                         Value="{Binding SimulationProgress}"
+                                         Height="5"
+                                         Width="185"
+                                         Foreground="#F97316"
+                                         Background="#1E293B"/>
+                        </StackPanel>
+                    </Border>
 
-                    <ComboBox ItemsSource="{Binding ServiceFormats}"
-                              SelectedIndex="{Binding SelectedServiceIndex, Mode=TwoWay}"
-                              HorizontalAlignment="Stretch"/>
+                    <Button Classes="primaryOrange"
+                            Click="StartButton_Click"
+                            IsEnabled="{Binding CanStartSimulation}"
+                            ToolTip.Tip="Start discrete-event simulation">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <PathIcon Data="M8 5v14l11-7z" Width="13" Height="13" Foreground="White"/>
+                            <TextBlock Text="Start"/>
+                        </StackPanel>
+                    </Button>
 
-                    <Grid ColumnDefinitions="*, Auto"
-                          Margin="0,5,0,0">
+                    <Button Classes="navyAction"
+                            Click="PauseButton_Click"
+                            IsEnabled="{Binding IsSimulationRunning}"
+                            ToolTip.Tip="Pause running simulation">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <PathIcon Data="M6 19h4V5H6v14zm8-14v14h4V5h-4z" Width="13" Height="13" Foreground="#F8FAFC"/>
+                            <TextBlock Text="Pause"/>
+                        </StackPanel>
+                    </Button>
 
-                        <TextBox Grid.Column="0"
-                                 PlaceholderText="Value 1"
-                                 Text="{Binding ServiceInputA, Mode=TwoWay}"/>
+                    <Button Classes="navyAction"
+                            Click="ResumeButton_Click"
+                            IsEnabled="{Binding IsSimulationPaused}"
+                            ToolTip.Tip="Resume paused simulation">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <PathIcon Data="M8 5v14l11-7z" Width="13" Height="13" Foreground="#38BDF8"/>
+                            <TextBlock Text="Resume"/>
+                        </StackPanel>
+                    </Button>
 
-                        <TextBox Grid.Column="1"
-                                 PlaceholderText="Value 2"
-                                 Text="{Binding ServiceInputB, Mode=TwoWay}"
-                                 Margin="10,0,0,0"
-                                 IsVisible="{Binding ShowServiceBoxB, Converter={StaticResource BoolToVis}}"/>
-                    </Grid>
-
+                    <Button Classes="navyAction"
+                            Click="ResetButton_Click"
+                            ToolTip.Tip="Reset simulation clock and logs">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <PathIcon Data="M17.65 6.35A7.958 7.958 0 0012 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0112 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"
+                                      Width="13" Height="13" Foreground="#F8FAFC"/>
+                            <TextBlock Text="Reset"/>
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
-            </GroupBox>
-
-            <!-- CALCULATE BUTTON -->
-            <Button Content="CALCULATE QUEUE"
-                    HorizontalAlignment="Stretch"
-                    HorizontalContentAlignment="Center"
-                    Padding="10"
-                    Margin="0,10,0,0"
-                    Click="CalculateButton_Click"
-                    Background="#2196F3"
-                    Foreground="White"/>
-
-        </StackPanel>
-
-        <!-- RIGHT COLUMN: RESULTS -->
-        <Border Grid.Column="1"
-                Background="#F5F5F5"
-                CornerRadius="8"
-                Padding="20">
-
-            <StackPanel Spacing="15">
-
-                <TextBlock Text="RESULTS"
-                           FontSize="18"
-                           FontWeight="Bold"
-                           Margin="0,0,0,10"/>
-
-                <Grid ColumnDefinitions="*, *"
-                      RowDefinitions="Auto, Auto, Auto, Auto, Auto, Auto"
-                      RowSpacing="10">
-
-                    <TextBlock Grid.Row="0"
-                               Grid.Column="0"
-                               Text="Utilization (ρ):"/>
-
-                    <TextBlock Grid.Row="0"
-                               Grid.Column="1"
-                               Text="{Binding Rho}"
-                               FontWeight="Bold"/>
-
-                    <TextBlock Grid.Row="1"
-                               Grid.Column="0"
-                               Text="Probability (P₀):"/>
-
-                    <TextBlock Grid.Row="1"
-                               Grid.Column="1"
-                               Text="{Binding P0}"
-                               FontWeight="Bold"/>
-
-                    <TextBlock Grid.Row="2"
-                               Grid.Column="0"
-                               Text="Average Queue (Lq):"/>
-
-                    <TextBlock Grid.Row="2"
-                               Grid.Column="1"
-                               Text="{Binding Lq}"
-                               FontWeight="Bold"/>
-
-                    <TextBlock Grid.Row="3"
-                               Grid.Column="0"
-                               Text="Average System (Ls):"/>
-
-                    <TextBlock Grid.Row="3"
-                               Grid.Column="1"
-                               Text="{Binding Ls}"
-                               FontWeight="Bold"/>
-
-                    <TextBlock Grid.Row="4"
-                               Grid.Column="0"
-                               Text="Waiting Time (Wq):"/>
-
-                    <TextBlock Grid.Row="4"
-                               Grid.Column="1"
-                               Text="{Binding Wq}"
-                               FontWeight="Bold"/>
-
-                    <TextBlock Grid.Row="5"
-                               Grid.Column="0"
-                               Text="System Time (Ws):"/>
-
-                    <TextBlock Grid.Row="5"
-                               Grid.Column="1"
-                               Text="{Binding Ws}"
-                               FontWeight="Bold"/>
-
-                </Grid>
-
-            </StackPanel>
-
+            </Grid>
         </Border>
+
+        <!-- ERROR / VALIDATION BANNER -->
+        <Border Grid.Row="1"
+                IsVisible="{Binding HasError}"
+                Background="#450A0A"
+                BorderBrush="#DC2626"
+                BorderThickness="0,0,0,1"
+                Padding="20,10">
+            <Grid ColumnDefinitions="Auto, *, Auto" ColumnSpacing="10">
+                <PathIcon Grid.Column="0"
+                          Data="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"
+                          Width="16" Height="16" Foreground="#FCA5A5"
+                          VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1"
+                           Text="{Binding ErrorMessage}"
+                           Foreground="#FECACA"
+                           FontWeight="Medium"
+                           FontSize="13"
+                           TextWrapping="Wrap"
+                           VerticalAlignment="Center"/>
+                <Button Grid.Column="2"
+                        Content="Dismiss"
+                        Click="DismissErrorButton_Click"
+                        Background="#7F1D1D"
+                        Foreground="#FECACA"
+                        Padding="10,4"
+                        CornerRadius="6"
+                        FontSize="11"/>
+            </Grid>
+        </Border>
+
+        <!-- MAIN WORKSPACE -->
+        <Grid Grid.Row="2" ColumnDefinitions="360, *">
+
+            <!-- LEFT SIDEBAR: NAVIGATION + SIMULATION CONFIGURATION -->
+            <Border Grid.Column="0"
+                    Background="#111827"
+                    BorderBrush="#1E293B"
+                    BorderThickness="0,0,1,0">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="18" Spacing="14">
+
+                        <!-- SIDEBAR NAVIGATION -->
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="sectionTitle" Text="NAVIGATION"/>
+                            <Border Classes="card" Padding="8">
+                                <StackPanel Spacing="4">
+                                    <Button x:Name="NavDashboardButton"
+                                            Click="NavDashboardButton_Click"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Left"
+                                            Background="#1E293B"
+                                            BorderBrush="#F97316"
+                                            BorderThickness="2,0,0,0"
+                                            CornerRadius="6"
+                                            Padding="12,9">
+                                        <StackPanel Orientation="Horizontal" Spacing="10">
+                                            <PathIcon Data="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"
+                                                      Width="15" Height="15" Foreground="#F97316"/>
+                                            <TextBlock Text="Dashboard Overview"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="#FFFFFF"/>
+                                        </StackPanel>
+                                    </Button>
+
+                                    <Button x:Name="NavCustomersButton"
+                                            Click="NavCustomersButton_Click"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Left"
+                                            Background="Transparent"
+                                            BorderThickness="2,0,0,0"
+                                            BorderBrush="Transparent"
+                                            CornerRadius="6"
+                                            Padding="12,9">
+                                        <StackPanel Orientation="Horizontal" Spacing="10">
+                                            <PathIcon Data="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5z"
+                                                      Width="15" Height="15" Foreground="#94A3B8"/>
+                                            <TextBlock Text="Customer Management"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="#CBD5E1"/>
+                                        </StackPanel>
+                                    </Button>
+
+                                    <Button x:Name="NavAnalyticsButton"
+                                            Click="NavAnalyticsButton_Click"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Left"
+                                            Background="Transparent"
+                                            BorderThickness="2,0,0,0"
+                                            BorderBrush="Transparent"
+                                            CornerRadius="6"
+                                            Padding="12,9">
+                                        <StackPanel Orientation="Horizontal" Spacing="10">
+                                            <PathIcon Data="M3.5 18.49l6-6.01 4 4L22 6.92l-1.41-1.41-7.09 7.97-4-4L2 16.99z"
+                                                      Width="15" Height="15" Foreground="#94A3B8"/>
+                                            <TextBlock Text="Analytics &amp; Comparison"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="#CBD5E1"/>
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- CONFIGURATION HEADER -->
+                        <Grid ColumnDefinitions="*, Auto" Margin="0,4,0,0">
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <PathIcon Data="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 00-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 00-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1112 8.4a3.6 3.6 0 010 7.2z"
+                                          Width="15" Height="15" Foreground="#F97316"/>
+                                <TextBlock Classes="sectionTitle" Text="SIMULATION CONFIGURATION"/>
+                            </StackPanel>
+                            <Button Grid.Column="1"
+                                    Content="Defaults"
+                                    Click="RestoreDefaultsButton_Click"
+                                    Background="#1E293B"
+                                    Foreground="#94A3B8"
+                                    Padding="8,4"
+                                    CornerRadius="6"
+                                    FontSize="11"
+                                    ToolTip.Tip="Restore default Nazimabad branch configuration"/>
+                        </Grid>
+
+                        <!-- Scenario Preset & Model Card -->
+                        <Border Classes="card">
+                            <StackPanel Spacing="10">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Classes="fieldLabel" Text="Branch Scenario Preset"/>
+                                    <ComboBox ItemsSource="{Binding PresetScenarios}"
+                                              SelectedIndex="{Binding SelectedPresetIndex, Mode=TwoWay}"
+                                              HorizontalAlignment="Stretch"/>
+                                </StackPanel>
+
+                                <StackPanel Spacing="4">
+                                    <TextBlock Classes="fieldLabel" Text="Queueing Model"/>
+                                    <ComboBox ItemsSource="{Binding QueueModels}"
+                                              SelectedIndex="{Binding SelectedModelIndex, Mode=TwoWay}"
+                                              HorizontalAlignment="Stretch"/>
+                                    <TextBlock Text="{Binding ModelDescription}"
+                                               FontSize="11"
+                                               Foreground="#94A3B8"
+                                               TextWrapping="Wrap"/>
+                                </StackPanel>
+
+                                <Grid ColumnDefinitions="*, *" ColumnSpacing="10">
+                                    <StackPanel Grid.Column="0" Spacing="4">
+                                        <TextBlock Classes="fieldLabel" Text="Time Unit"/>
+                                        <ComboBox ItemsSource="{Binding TimeUnits}"
+                                                  SelectedIndex="{Binding SelectedTimeUnitIndex, Mode=TwoWay}"
+                                                  HorizontalAlignment="Stretch"/>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="1" Spacing="4">
+                                        <TextBlock Classes="fieldLabel" Text="Servers / Counters (c)"/>
+                                        <TextBox PlaceholderText="e.g. 2"
+                                                 IsEnabled="{Binding ShowNumServers}"
+                                                 Text="{Binding ServerInputText, Mode=TwoWay}"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <Border Background="#0F172A"
+                                        CornerRadius="6"
+                                        Padding="8,6">
+                                    <TextBlock Text="{Binding ModelNote}"
+                                               FontSize="11"
+                                               Foreground="#38BDF8"
+                                               TextWrapping="Wrap"/>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Arrival Rate / Distribution Card -->
+                        <Border Classes="card">
+                            <StackPanel Spacing="8">
+                                <TextBlock Classes="sectionTitle" Text="ARRIVAL RATE &amp; DISTRIBUTION"/>
+                                <ComboBox ItemsSource="{Binding ArrivalFormats}"
+                                          SelectedIndex="{Binding SelectedArrivalIndex, Mode=TwoWay}"
+                                          HorizontalAlignment="Stretch"/>
+
+                                <Grid ColumnDefinitions="*, *" ColumnSpacing="10">
+                                    <StackPanel Grid.Column="0" Spacing="4">
+                                        <TextBlock Classes="fieldLabel"
+                                                   Text="{Binding ArrivalLabelA}"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                        <TextBox PlaceholderText="Value 1"
+                                                 Text="{Binding ArrivalInputA, Mode=TwoWay}"/>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="1"
+                                                Spacing="4"
+                                                IsVisible="{Binding ShowArrivalBoxB}">
+                                        <TextBlock Classes="fieldLabel"
+                                                   Text="{Binding ArrivalLabelB}"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                        <TextBox PlaceholderText="Value 2"
+                                                 Text="{Binding ArrivalInputB, Mode=TwoWay}"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <TextBlock Text="{Binding ArrivalPreviewText}"
+                                           IsVisible="{Binding !HasArrivalError}"
+                                           FontSize="11"
+                                           Foreground="#94A3B8"
+                                           TextWrapping="Wrap"/>
+                                <TextBlock Text="{Binding ArrivalErrorText}"
+                                           IsVisible="{Binding HasArrivalError}"
+                                           FontSize="11"
+                                           Foreground="#FCA5A5"
+                                           TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Service Rate / Distribution Card -->
+                        <Border Classes="card">
+                            <StackPanel Spacing="8">
+                                <TextBlock Classes="sectionTitle" Text="SERVICE RATE &amp; DISTRIBUTION"/>
+                                <ComboBox ItemsSource="{Binding ServiceFormats}"
+                                          SelectedIndex="{Binding SelectedServiceIndex, Mode=TwoWay}"
+                                          HorizontalAlignment="Stretch"/>
+
+                                <Grid ColumnDefinitions="*, *" ColumnSpacing="10">
+                                    <StackPanel Grid.Column="0" Spacing="4">
+                                        <TextBlock Classes="fieldLabel"
+                                                   Text="{Binding ServiceLabelA}"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                        <TextBox PlaceholderText="Value 1"
+                                                 Text="{Binding ServiceInputA, Mode=TwoWay}"/>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="1"
+                                                Spacing="4"
+                                                IsVisible="{Binding ShowServiceBoxB}">
+                                        <TextBlock Classes="fieldLabel"
+                                                   Text="{Binding ServiceLabelB}"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                        <TextBox PlaceholderText="Value 2"
+                                                 Text="{Binding ServiceInputB, Mode=TwoWay}"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <TextBlock Text="{Binding ServicePreviewText}"
+                                           IsVisible="{Binding !HasServiceError}"
+                                           FontSize="11"
+                                           Foreground="#94A3B8"
+                                           TextWrapping="Wrap"/>
+                                <TextBlock Text="{Binding ServiceErrorText}"
+                                           IsVisible="{Binding HasServiceError}"
+                                           FontSize="11"
+                                           Foreground="#FCA5A5"
+                                           TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Live Configuration Validation & Stability Pill -->
+                        <Border Background="{Binding ConfigStatusBackground}"
+                                BorderBrush="#273549"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="10,8">
+                            <TextBlock Text="{Binding ConfigValidationSummary}"
+                                       Foreground="{Binding ConfigStatusForeground}"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       TextWrapping="Wrap"/>
+                        </Border>
+
+                        <!-- DES Execution Settings -->
+                        <Border Classes="card">
+                            <StackPanel Spacing="8">
+                                <TextBlock Classes="sectionTitle" Text="SIMULATION RUN SETTINGS"/>
+                                <Grid ColumnDefinitions="*, *" ColumnSpacing="10">
+                                    <StackPanel Grid.Column="0" Spacing="4">
+                                        <TextBlock Classes="fieldLabel" Text="Horizon (minutes)"/>
+                                        <TextBox PlaceholderText="480"
+                                                 Text="{Binding SimulationHorizon, Mode=TwoWay}"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Spacing="4">
+                                        <TextBlock Classes="fieldLabel" Text="Playback Speed"/>
+                                        <ComboBox ItemsSource="{Binding SpeedOptions}"
+                                                  SelectedIndex="{Binding SelectedSpeedIndex, Mode=TwoWay}"
+                                                  HorizontalAlignment="Stretch"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <Grid ColumnDefinitions="Auto, *" ColumnSpacing="10" Margin="0,2,0,0">
+                                    <CheckBox Grid.Column="0"
+                                              Content="Fixed Seed"
+                                              IsChecked="{Binding UseFixedSeed, Mode=TwoWay}"
+                                              VerticalAlignment="Center"/>
+                                    <TextBox Grid.Column="1"
+                                             PlaceholderText="Seed"
+                                             IsEnabled="{Binding UseFixedSeed}"
+                                             Text="{Binding SimulationSeed, Mode=TwoWay}"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Calculate Analytical Action -->
+                        <Button Classes="navyAction"
+                                HorizontalAlignment="Stretch"
+                                Padding="12,11"
+                                Click="CalculateButton_Click">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <PathIcon Data="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"
+                                          Width="15" Height="15" Foreground="#F97316"/>
+                                <TextBlock Text="CALCULATE ANALYTICAL METRICS"/>
+                            </StackPanel>
+                        </Button>
+
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+
+            <!-- RIGHT MAIN AREA: TABBED WORKSPACE -->
+            <TabControl x:Name="MainTabs"
+                        Grid.Column="1"
+                        Margin="16,12,16,16"
+                        SelectionChanged="MainTabs_SelectionChanged">
+
+                <!-- TAB 1: DASHBOARD -->
+                <TabItem Header="Dashboard">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,12,4,0">
+                        <StackPanel Spacing="16">
+
+                            <!-- DASHBOARD OVERVIEW BANNER -->
+                            <Border Classes="card" Padding="16,12">
+                                <Grid ColumnDefinitions="*, Auto">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock Text="Nazimabad Branch Operations Dashboard"
+                                                   FontSize="16"
+                                                   FontWeight="Bold"
+                                                   Foreground="#FFFFFF"/>
+                                        <TextBlock Text="{Binding DerivedRatesSummary}"
+                                                   FontSize="12"
+                                                   Foreground="#94A3B8"
+                                                   TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <Border Grid.Column="1"
+                                            Background="#0F172A"
+                                            BorderBrush="#273549"
+                                            BorderThickness="1"
+                                            CornerRadius="8"
+                                            Padding="12,6"
+                                            VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Ellipse Width="8" Height="8" Fill="#F97316" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{Binding SimulationStatusLabel}"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="#F8FAFC"/>
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+                            </Border>
+
+                            <!-- 5 SUMMARY KPI CARDS -->
+                            <Grid ColumnDefinitions="*, *, *, *, *" ColumnSpacing="12">
+                                <!-- Total Customers -->
+                                <Border Grid.Column="0" Classes="kpiCard" BorderBrush="#1E3A5F" BorderThickness="1,3,1,1">
+                                    <StackPanel Spacing="6">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <PathIcon Data="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"
+                                                      Width="14" Height="14" Foreground="#38BDF8"/>
+                                            <TextBlock Text="Total Customers" FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding TotalCustomersDisplay}"
+                                                   FontSize="24"
+                                                   FontWeight="Bold"
+                                                   Foreground="#FFFFFF"/>
+                                        <TextBlock Text="{Binding ServedCustomersSubtext}"
+                                                   FontSize="11"
+                                                   Foreground="#94A3B8"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Avg Waiting Time -->
+                                <Border Grid.Column="1" Classes="kpiCard" BorderBrush="#9A3412" BorderThickness="1,3,1,1">
+                                    <StackPanel Spacing="6">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <PathIcon Data="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"
+                                                      Width="14" Height="14" Foreground="#F97316"/>
+                                            <TextBlock Text="Avg Waiting Time" FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding AvgWaitingTimeDisplay}"
+                                                   FontSize="20"
+                                                   FontWeight="Bold"
+                                                   Foreground="#FFFFFF"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="Queue wait (Wq)"
+                                                   FontSize="11"
+                                                   Foreground="#94A3B8"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Avg Service Time -->
+                                <Border Grid.Column="2" Classes="kpiCard" BorderBrush="#854D0E" BorderThickness="1,3,1,1">
+                                    <StackPanel Spacing="6">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <PathIcon Data="M19 3h-4.18C14.4 1.84 13.3 1 12 1c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1z"
+                                                      Width="14" Height="14" Foreground="#FBBF24"/>
+                                            <TextBlock Text="Avg Service Time" FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding AvgServiceTimeDisplay}"
+                                                   FontSize="20"
+                                                   FontWeight="Bold"
+                                                   Foreground="#FFFFFF"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="Counter service (E[S])"
+                                                   FontSize="11"
+                                                   Foreground="#94A3B8"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Server Utilization -->
+                                <Border Grid.Column="3" Classes="kpiCard" BorderBrush="#166534" BorderThickness="1,3,1,1">
+                                    <StackPanel Spacing="6">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <PathIcon Data="M3.5 18.49l6-6.01 4 4L22 6.92l-1.41-1.41-7.09 7.97-4-4L2 16.99z"
+                                                      Width="14" Height="14" Foreground="#4ADE80"/>
+                                            <TextBlock Text="Server Utilization" FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding ServerUtilizationDisplay}"
+                                                   FontSize="20"
+                                                   FontWeight="Bold"
+                                                   Foreground="#FFFFFF"/>
+                                        <ProgressBar Minimum="0"
+                                                     Maximum="100"
+                                                     Value="{Binding ServerUtilizationPercent}"
+                                                     Height="6"
+                                                     Foreground="#F97316"
+                                                     Background="#0B1120"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Current Queue Length -->
+                                <Border Grid.Column="4" Classes="kpiCard" BorderBrush="#C2410C" BorderThickness="1,3,1,1">
+                                    <StackPanel Spacing="6">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <PathIcon Data="M4 14h4v-4H4v4zm0 5h4v-4H4v4zM4 9h4V5H4v4zm5 5h12v-4H9v4zm0 5h12v-4H9v4zM9 5v4h12V5H9z"
+                                                      Width="14" Height="14" Foreground="#F97316"/>
+                                            <TextBlock Text="Current Queue Length" FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding CurrentQueueLengthDisplay}"
+                                                   FontSize="24"
+                                                   FontWeight="Bold"
+                                                   Foreground="#F97316"/>
+                                        <TextBlock Text="{Binding AvgQueueLengthSubtext}"
+                                                   FontSize="11"
+                                                   Foreground="#94A3B8"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <!-- ANALYTICAL STEADY-STATE SUMMARY & COUNTER STATUSES -->
+                            <Grid ColumnDefinitions="*, *" ColumnSpacing="14">
+
+                                <!-- Analytical Steady-State Metrics Card -->
+                                <Border Grid.Column="0" Classes="card">
+                                    <StackPanel Spacing="10">
+                                        <Grid ColumnDefinitions="*, Auto">
+                                            <TextBlock Grid.Column="0" Classes="sectionTitle" Text="ANALYTICAL STEADY-STATE RESULTS"/>
+                                            <Border Grid.Column="1" Background="#1E293B" CornerRadius="6" Padding="8,3">
+                                                <TextBlock Text="{Binding CurrentModelName}"
+                                                           FontSize="11"
+                                                           FontWeight="Bold"
+                                                           Foreground="#F97316"/>
+                                            </Border>
+                                        </Grid>
+
+                                        <Border Background="#0F172A" CornerRadius="8" Padding="12,10">
+                                            <Grid ColumnDefinitions="*, *"
+                                                  RowDefinitions="Auto, Auto, Auto, Auto, Auto, Auto"
+                                                  RowSpacing="9">
+                                                <TextBlock Grid.Row="0" Grid.Column="0" Text="Server Utilization (ρ):" Foreground="#CBD5E1"/>
+                                                <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Rho}" FontWeight="Bold" HorizontalAlignment="Right"/>
+
+                                                <TextBlock Grid.Row="1" Grid.Column="0" Text="Idle Probability (P₀):" Foreground="#CBD5E1"/>
+                                                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding P0}" FontWeight="Bold" HorizontalAlignment="Right"/>
+
+                                                <TextBlock Grid.Row="2" Grid.Column="0" Text="Mean in Queue (Lq):" Foreground="#CBD5E1"/>
+                                                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Lq}" FontWeight="Bold" HorizontalAlignment="Right"/>
+
+                                                <TextBlock Grid.Row="3" Grid.Column="0" Text="Mean in System (Ls):" Foreground="#CBD5E1"/>
+                                                <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Ls}" FontWeight="Bold" HorizontalAlignment="Right"/>
+
+                                                <TextBlock Grid.Row="4" Grid.Column="0" Text="Avg Waiting Time (Wq):" Foreground="#CBD5E1"/>
+                                                <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding Wq}" FontWeight="Bold" Foreground="#F97316" HorizontalAlignment="Right"/>
+
+                                                <TextBlock Grid.Row="5" Grid.Column="0" Text="Avg System Time (Ws):" Foreground="#CBD5E1"/>
+                                                <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding Ws}" FontWeight="Bold" HorizontalAlignment="Right"/>
+                                            </Grid>
+                                        </Border>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Live McDonald's Counter / Server Status Card -->
+                                <Border Grid.Column="1" Classes="card">
+                                    <StackPanel Spacing="10">
+                                        <TextBlock Classes="sectionTitle" Text="LIVE SERVICE COUNTERS"/>
+                                        <TextBlock Text="Real-time status of Nazimabad branch order counters during simulation."
+                                                   FontSize="11"
+                                                   Foreground="#94A3B8"/>
+
+                                        <Border Background="#0F172A"
+                                                CornerRadius="8"
+                                                Padding="14,22"
+                                                IsVisible="{Binding !HasServerStatuses}">
+                                            <TextBlock Text="Click Start to monitor live counter activity during simulation."
+                                                       FontSize="12"
+                                                       Foreground="#64748B"
+                                                       HorizontalAlignment="Center"/>
+                                        </Border>
+
+                                        <ScrollViewer MaxHeight="210"
+                                                      VerticalScrollBarVisibility="Auto"
+                                                      IsVisible="{Binding HasServerStatuses}">
+                                            <ItemsControl ItemsSource="{Binding ServerStatuses}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="models:ServerStatusItem">
+                                                        <Border Background="#0F172A"
+                                                                BorderBrush="#1E293B"
+                                                                BorderThickness="1"
+                                                                CornerRadius="8"
+                                                                Padding="10,8"
+                                                                Margin="0,0,0,6">
+                                                            <Grid ColumnDefinitions="Auto, *, Auto">
+                                                                <TextBlock Grid.Column="0"
+                                                                           Text="{Binding ServerName}"
+                                                                           FontWeight="SemiBold"
+                                                                           Foreground="#F8FAFC"
+                                                                           VerticalAlignment="Center"/>
+                                                                <Border Grid.Column="1"
+                                                                        Background="{Binding BadgeBackground}"
+                                                                        CornerRadius="12"
+                                                                        Padding="8,2"
+                                                                        HorizontalAlignment="Left"
+                                                                        Margin="12,0,0,0">
+                                                                    <TextBlock Text="{Binding StateLabel}"
+                                                                               FontSize="11"
+                                                                               FontWeight="SemiBold"
+                                                                               Foreground="White"/>
+                                                                </Border>
+                                                                <TextBlock Grid.Column="2"
+                                                                           Text="{Binding UtilizationDisplay}"
+                                                                           FontWeight="Bold"
+                                                                           Foreground="#38BDF8"
+                                                                           VerticalAlignment="Center"/>
+                                                            </Grid>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </ScrollViewer>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <!-- LIVE QUEUE TIMELINE CHART -->
+                            <Border Classes="card">
+                                <StackPanel Spacing="10">
+                                    <TextBlock Classes="sectionTitle" Text="LIVE QUEUE LENGTH TIMELINE"/>
+                                    <controls:QueueTimelineChart Height="230"
+                                                                 Points="{Binding TimelinePoints}"
+                                                                 HorizonMinutes="{Binding ChartHorizonMinutes}"/>
+                                </StackPanel>
+                            </Border>
+
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <!-- TAB 2: CUSTOMER MANAGEMENT -->
+                <TabItem Header="Customer Management">
+                    <Grid RowDefinitions="Auto, Auto, *" Margin="0,12,0,0" RowSpacing="12">
+
+                        <!-- Filter & Summary Bar -->
+                        <Border Grid.Row="0" Classes="card">
+                            <Grid ColumnDefinitions="*, 180, Auto, 160" ColumnSpacing="10">
+                                <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="3">
+                                    <TextBlock Classes="sectionTitle" Text="CUSTOMER FLOW LOG"/>
+                                    <TextBlock Text="{Binding CustomerCountSummary}"
+                                               FontSize="12"
+                                               Foreground="#CBD5E1"/>
+                                </StackPanel>
+
+                                <TextBox Grid.Column="1"
+                                         PlaceholderText="Search Customer ID..."
+                                         Text="{Binding CustomerSearchText, Mode=TwoWay}"
+                                         VerticalAlignment="Center"/>
+
+                                <Button Grid.Column="2"
+                                        Classes="navyAction"
+                                        Content="Clear"
+                                        Click="ClearCustomerSearchButton_Click"
+                                        Padding="10,7"
+                                        VerticalAlignment="Center"/>
+
+                                <ComboBox Grid.Column="3"
+                                          ItemsSource="{Binding CustomerStatusFilters}"
+                                          SelectedIndex="{Binding SelectedCustomerFilterIndex, Mode=TwoWay}"
+                                          HorizontalAlignment="Stretch"
+                                          VerticalAlignment="Center"/>
+                            </Grid>
+                        </Border>
+
+                        <!-- Table Column Headers -->
+                        <Border Grid.Row="1"
+                                Background="#1E293B"
+                                CornerRadius="8"
+                                Padding="14,10">
+                            <Grid ColumnDefinitions="100, 115, 115, 130, 115, 100, *">
+                                <TextBlock Grid.Column="0" Text="Customer ID" FontWeight="Bold" FontSize="12" Foreground="#F97316"/>
+                                <TextBlock Grid.Column="1" Text="Arrival Time" FontWeight="Bold" FontSize="12" Foreground="#CBD5E1"/>
+                                <TextBlock Grid.Column="2" Text="Service Start" FontWeight="Bold" FontSize="12" Foreground="#CBD5E1"/>
+                                <TextBlock Grid.Column="3" Text="Completion Time" FontWeight="Bold" FontSize="12" Foreground="#CBD5E1"/>
+                                <TextBlock Grid.Column="4" Text="Waiting Time" FontWeight="Bold" FontSize="12" Foreground="#CBD5E1"/>
+                                <TextBlock Grid.Column="5" Text="Counter" FontWeight="Bold" FontSize="12" Foreground="#CBD5E1"/>
+                                <TextBlock Grid.Column="6" Text="Customer Status" FontWeight="Bold" FontSize="12" Foreground="#CBD5E1"/>
+                            </Grid>
+                        </Border>
+
+                        <!-- Customer Rows (Virtualized) -->
+                        <Border Grid.Row="2" Classes="card" Padding="6">
+                            <Grid>
+                                <TextBlock Text="No customers match the current filter, or simulation has not started yet."
+                                           Foreground="#64748B"
+                                           FontSize="13"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           IsVisible="{Binding !HasFilteredCustomers}"/>
+                                <ListBox ItemsSource="{Binding FilteredCustomers}"
+                                         Background="Transparent"
+                                         BorderThickness="0"
+                                         ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                         IsVisible="{Binding HasFilteredCustomers}">
+                                    <ListBox.Styles>
+                                        <Style Selector="ListBoxItem">
+                                            <Setter Property="Padding" Value="0"/>
+                                            <Setter Property="Margin" Value="0"/>
+                                            <Setter Property="Background" Value="Transparent"/>
+                                        </Style>
+                                    </ListBox.Styles>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="models:CustomerRecord">
+                                            <Border Background="#0F172A"
+                                                    BorderBrush="#1E293B"
+                                                    BorderThickness="0,0,0,1"
+                                                    Padding="10,8">
+                                                <Grid ColumnDefinitions="100, 115, 115, 130, 115, 100, *">
+                                                    <TextBlock Grid.Column="0" Text="{Binding CustomerCode}" FontWeight="Bold" Foreground="#F8FAFC" VerticalAlignment="Center"/>
+                                                    <TextBlock Grid.Column="1" Text="{Binding ArrivalDisplay}" Foreground="#CBD5E1" VerticalAlignment="Center"/>
+                                                    <TextBlock Grid.Column="2" Text="{Binding ServiceStartDisplay}" Foreground="#CBD5E1" VerticalAlignment="Center"/>
+                                                    <TextBlock Grid.Column="3" Text="{Binding ServiceCompletionDisplay}" Foreground="#CBD5E1" VerticalAlignment="Center"/>
+                                                    <TextBlock Grid.Column="4" Text="{Binding WaitingTimeDisplay}" FontWeight="SemiBold" Foreground="#FBBF24" VerticalAlignment="Center"/>
+                                                    <TextBlock Grid.Column="5" Text="{Binding ServerDisplay}" Foreground="#94A3B8" VerticalAlignment="Center"/>
+                                                    <Border Grid.Column="6"
+                                                            Background="{Binding StatusBackground}"
+                                                            CornerRadius="12"
+                                                            Padding="10,3"
+                                                            HorizontalAlignment="Left"
+                                                            VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Status}"
+                                                                   FontSize="11"
+                                                                   FontWeight="SemiBold"
+                                                                   Foreground="{Binding StatusForeground}"/>
+                                                    </Border>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </Grid>
+                        </Border>
+
+                    </Grid>
+                </TabItem>
+
+                <!-- TAB 3: ANALYTICS -->
+                <TabItem Header="Analytics">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,12,4,0">
+                        <StackPanel Spacing="16">
+
+                            <!-- 5 ANALYTICS KPI CARDS -->
+                            <Grid ColumnDefinitions="*, *, *, *, *" ColumnSpacing="12">
+                                <Border Grid.Column="0" Classes="kpiCard" BorderBrush="#9A3412" BorderThickness="1,3,1,1">
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="Avg Waiting Time" FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding AnalyticsAvgWait}" FontSize="16" FontWeight="Bold" Foreground="#F97316" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Grid.Column="1" Classes="kpiCard" BorderBrush="#334155" BorderThickness="1,3,1,1">
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="Avg Time in System" FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding AnalyticsAvgSystemTime}" FontSize="16" FontWeight="Bold" Foreground="#FFFFFF" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Grid.Column="2" Classes="kpiCard" BorderBrush="#166534" BorderThickness="1,3,1,1">
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="Server Utilization" FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding AnalyticsUtilization}" FontSize="16" FontWeight="Bold" Foreground="#4ADE80" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Grid.Column="3" Classes="kpiCard" BorderBrush="#1E3A5F" BorderThickness="1,3,1,1">
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="Queue Length" FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding AnalyticsQueueLength}" FontSize="16" FontWeight="Bold" Foreground="#38BDF8" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Grid.Column="4" Classes="kpiCard" BorderBrush="#854D0E" BorderThickness="1,3,1,1">
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="Customer Throughput" FontSize="11" Foreground="#94A3B8" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding AnalyticsThroughput}" FontSize="15" FontWeight="Bold" Foreground="#FBBF24" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <!-- ANALYTICAL VS SIMULATION TABLE & BAR CHART -->
+                            <Grid ColumnDefinitions="*, *" ColumnSpacing="14">
+
+                                <!-- Comparison Table -->
+                                <Border Grid.Column="0" Classes="card">
+                                    <StackPanel Spacing="10">
+                                        <TextBlock Classes="sectionTitle" Text="ANALYTICAL VS. SIMULATION COMPARISON"/>
+                                        <Border Background="#1E293B" CornerRadius="6" Padding="10,8">
+                                            <Grid ColumnDefinitions="80, 60, *, *, *">
+                                                <TextBlock Grid.Column="0" Text="Metric" FontWeight="Bold" FontSize="12" Foreground="#F97316"/>
+                                                <TextBlock Grid.Column="1" Text="Unit" FontWeight="Bold" FontSize="12" Foreground="#94A3B8"/>
+                                                <TextBlock Grid.Column="2" Text="Analytical" FontWeight="Bold" FontSize="12" Foreground="#38BDF8"/>
+                                                <TextBlock Grid.Column="3" Text="Simulated" FontWeight="Bold" FontSize="12" Foreground="#F97316"/>
+                                                <TextBlock Grid.Column="4" Text="Delta" FontWeight="Bold" FontSize="12" Foreground="#CBD5E1"/>
+                                            </Grid>
+                                        </Border>
+
+                                        <ItemsControl ItemsSource="{Binding ComparisonRows}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="models:ComparisonMetricRow">
+                                                    <Border Background="#0F172A"
+                                                            BorderBrush="#1E293B"
+                                                            BorderThickness="0,0,0,1"
+                                                            Padding="10,8">
+                                                        <Grid ColumnDefinitions="80, 60, *, *, *">
+                                                            <TextBlock Grid.Column="0" Text="{Binding Metric}" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                                            <TextBlock Grid.Column="1" Text="{Binding Unit}" Foreground="#94A3B8"/>
+                                                            <TextBlock Grid.Column="2" Text="{Binding AnalyticalDisplay}" Foreground="#38BDF8" FontWeight="SemiBold"/>
+                                                            <TextBlock Grid.Column="3" Text="{Binding SimulationDisplay}" Foreground="#F97316" FontWeight="SemiBold"/>
+                                                            <TextBlock Grid.Column="4" Text="{Binding DifferenceDisplay}" Foreground="#CBD5E1"/>
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Grouped Bar Chart -->
+                                <Border Grid.Column="1" Classes="card">
+                                    <StackPanel Spacing="10">
+                                        <TextBlock Classes="sectionTitle" Text="MODEL ACCURACY COMPARISON CHART"/>
+                                        <controls:ComparisonBarChart Height="230"
+                                                                     Items="{Binding ChartComparisonItems}"/>
+                                    </StackPanel>
+                                </Border>
+
+                            </Grid>
+
+                            <!-- QUEUE DYNAMICS OVER TIME -->
+                            <Border Classes="card">
+                                <StackPanel Spacing="10">
+                                    <TextBlock Classes="sectionTitle" Text="QUEUE DYNAMICS OVER SIMULATION HORIZON"/>
+                                    <controls:QueueTimelineChart Height="240"
+                                                                 Points="{Binding TimelinePoints}"
+                                                                 HorizonMinutes="{Binding ChartHorizonMinutes}"/>
+                                </StackPanel>
+                            </Border>
+
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+            </TabControl>
+
+        </Grid>
 
     </Grid>
 </Window>
