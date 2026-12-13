@@ -1,15 +1,16 @@
 using System;
-using System.Collections.Generic;
 
 namespace McDonaldsSimulation.Simulation
 {
     public class MM1Simulation
     {
+        private double _areaInQueue;
+        private double _areaInSystem;
+        private double _completionTime;
+
         public double Lambda { get; }
         public double Mu { get; }
-        public double SimulationTime { get; }
-
-        private readonly Random _rng = new Random();
+        public int TargetArrivals { get; }
 
         public int TotalArrivals { get; private set; }
         public int TotalServed { get; private set; }
@@ -20,147 +21,41 @@ namespace McDonaldsSimulation.Simulation
         public double MaxWaitTime { get; private set; }
         public int MaxQueueLength { get; private set; }
 
-        private double _areaInQueue;
-        private double _areaInSystem;
-        private double _areaBusy;
-
         public double AverageWaitTime => TotalServed > 0 ? TotalWaitTime / TotalServed : 0;
         public double AverageServiceTime => TotalServed > 0 ? TotalServiceTime / TotalServed : 0;
         public double AverageSystemTime => TotalServed > 0 ? TotalSystemTime / TotalServed : 0;
-        public double AverageQueueLength => SimulationTime > 0 ? _areaInQueue / SimulationTime : 0;
-        public double AverageNumberInSystem => SimulationTime > 0 ? _areaInSystem / SimulationTime : 0;
-        public double ServerUtilization => SimulationTime > 0 ? _areaBusy / SimulationTime : 0;
-        public double ProbabilityIdle => SimulationTime > 0 ? TotalIdleTime / SimulationTime : 0;
+        public double AverageQueueLength => _completionTime > 0 ? _areaInQueue / _completionTime : 0;
+        public double AverageNumberInSystem => _completionTime > 0 ? _areaInSystem / _completionTime : 0;
+        public double ServerUtilization => _completionTime > 0 ? 1.0 - TotalIdleTime / _completionTime : 0;
+        public double ProbabilityIdle => _completionTime > 0 ? TotalIdleTime / _completionTime : 0;
 
-        public MM1Simulation(double lambda, double mu, double simTime)
+        public MM1Simulation(double lambda, double mu, int targetArrivals)
         {
             Lambda = lambda;
             Mu = mu;
-            SimulationTime = simTime;
+            TargetArrivals = targetArrivals;
         }
 
         public void Run()
         {
-            // ---- Pass 1: time-averaged statistics (Lq, Ls, ρ, P0) ----
-            double t = 0;
-            double nextArrival = Exp(Lambda);
-            double nextDeparture = double.PositiveInfinity;
-            int inQueue = 0;
-            int inService = 0;
-            double lastEventTime = 0;
+            var engine = new DiscreteEventEngine();
+            engine.Initialize(Lambda, Mu, 1.0, 1.0, 1, TargetArrivals, Environment.TickCount);
+            engine.RunToEnd();
 
-            while (t < SimulationTime)
-            {
-                bool isArrival = nextArrival < nextDeparture;
-                double nextEvent = isArrival ? nextArrival : nextDeparture;
-
-                if (nextEvent > SimulationTime) break;
-
-                double dt = nextEvent - lastEventTime;
-                _areaInQueue += inQueue * dt;
-                _areaInSystem += (inQueue + inService) * dt;
-                _areaBusy += inService * dt;
-                if (inService == 0) TotalIdleTime += dt;
-
-                if (inQueue > MaxQueueLength) MaxQueueLength = inQueue;
-
-                t = nextEvent;
-                lastEventTime = t;
-
-                if (isArrival)
-                {
-                    TotalArrivals++;
-                    if (inService == 0 && inQueue == 0)
-                    {
-                        inService = 1;
-                        nextDeparture = t + Exp(Mu);
-                    }
-                    else
-                    {
-                        inQueue++;
-                    }
-                    nextArrival = t + Exp(Lambda);
-                }
-                else
-                {
-                    if (inQueue > 0)
-                    {
-                        inQueue--;
-                        nextDeparture = t + Exp(Mu);
-                    }
-                    else
-                    {
-                        inService = 0;
-                        nextDeparture = double.PositiveInfinity;
-                    }
-                }
-            }
-
-            // ---- Pass 2: per-customer wait times (FIFO) ----
-            RunDetailedStats();
+            var result = engine.BuildSimResult();
+            TotalArrivals = result.Arrived;
+            TotalServed = result.Served;
+            TotalWaitTime = result.Wq * result.Served;
+            TotalServiceTime = engine.AverageServiceTime * result.Served;
+            TotalSystemTime = result.Ws * result.Served;
+            TotalIdleTime = Math.Max(0.0, result.CompletionTime * (1.0 - result.Rho));
+            MaxWaitTime = engine.MaxWaitTime;
+            MaxQueueLength = engine.MaxQueueLength;
+            _completionTime = result.CompletionTime;
+            _areaInQueue = result.Lq * _completionTime;
+            _areaInSystem = result.Ls * _completionTime;
         }
 
-        private void RunDetailedStats()
-        {
-            double t = 0;
-            double nextArrival = Exp(Lambda);
-            double nextDeparture = double.PositiveInfinity;
-            var queue = new Queue<double>();
-
-            while (t < SimulationTime)
-            {
-                bool isArrival = nextArrival <= nextDeparture;
-                double nextEvent = isArrival ? nextArrival : nextDeparture;
-                if (nextEvent > SimulationTime) break;
-
-                t = nextEvent;
-
-                if (isArrival)
-                {
-                    if (nextDeparture == double.PositiveInfinity)
-                    {
-                        double svc = Exp(Mu);
-                        nextDeparture = t + svc;
-                        TotalServed++;
-                        TotalServiceTime += svc;
-                        TotalSystemTime += svc;
-                    }
-                    else
-                    {
-                        queue.Enqueue(t);
-                    }
-                    nextArrival = t + Exp(Lambda);
-                }
-                else
-                {
-                    if (queue.Count > 0)
-                    {
-                        double arrivalTime = queue.Dequeue();
-                        double wait = t - arrivalTime;
-                        double svc = Exp(Mu);
-                        nextDeparture = t + svc;
-                        TotalServed++;
-                        TotalWaitTime += wait;
-                        TotalServiceTime += svc;
-                        TotalSystemTime += wait + svc;
-                        if (wait > MaxWaitTime) MaxWaitTime = wait;
-                    }
-                    else
-                    {
-                        nextDeparture = double.PositiveInfinity;
-                    }
-                }
-            }
-        }
-
-        private double Exp(double rate)
-        {
-            if (rate <= 0) return double.PositiveInfinity;
-            double u = 1.0 - _rng.NextDouble();
-            return -Math.Log(u) / rate;
-        }
-
-        // ---- Analytical M/M/1 formulas ----
         public double Rho => Lambda / Mu;
         public double P0 => 1 - Rho;
         public double Lq => Rho * Rho / (1 - Rho);

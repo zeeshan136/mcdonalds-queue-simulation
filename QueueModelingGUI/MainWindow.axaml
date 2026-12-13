@@ -89,6 +89,9 @@
                                          Width="185"
                                          Foreground="#F97316"
                                          Background="#1E293B"/>
+                            <TextBlock Text="{Binding CumulativeFrequencyDisplay}"
+                                       FontSize="10"
+                                       Foreground="#94A3B8"/>
                         </StackPanel>
                     </Border>
 
@@ -405,9 +408,9 @@
                                 <TextBlock Classes="sectionTitle" Text="SIMULATION RUN SETTINGS"/>
                                 <Grid ColumnDefinitions="*, *" ColumnSpacing="10">
                                     <StackPanel Grid.Column="0" Spacing="4">
-                                        <TextBlock Classes="fieldLabel" Text="Horizon (minutes)"/>
-                                        <TextBox PlaceholderText="480"
-                                                 Text="{Binding SimulationHorizon, Mode=TwoWay}"/>
+                                        <TextBlock Classes="fieldLabel" Text="Target arrivals"/>
+                                        <TextBox PlaceholderText="100"
+                                                 Text="{Binding TargetArrivals, Mode=TwoWay}"/>
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Spacing="4">
                                         <TextBlock Classes="fieldLabel" Text="Playback Speed"/>
@@ -696,8 +699,7 @@
                                 <StackPanel Spacing="10">
                                     <TextBlock Classes="sectionTitle" Text="LIVE QUEUE LENGTH TIMELINE"/>
                                     <controls:QueueTimelineChart Height="230"
-                                                                 Points="{Binding TimelinePoints}"
-                                                                 HorizonMinutes="{Binding ChartHorizonMinutes}"/>
+                                                                 Points="{Binding TimelinePoints}"/>
                                 </StackPanel>
                             </Border>
 
@@ -906,10 +908,9 @@
                             <!-- QUEUE DYNAMICS OVER TIME -->
                             <Border Classes="card">
                                 <StackPanel Spacing="10">
-                                    <TextBlock Classes="sectionTitle" Text="QUEUE DYNAMICS OVER SIMULATION HORIZON"/>
+                                    <TextBlock Classes="sectionTitle" Text="QUEUE DYNAMICS OVER TIME"/>
                                     <controls:QueueTimelineChart Height="240"
-                                                                 Points="{Binding TimelinePoints}"
-                                                                 HorizonMinutes="{Binding ChartHorizonMinutes}"/>
+                                                                 Points="{Binding TimelinePoints}"/>
                                 </StackPanel>
                             </Border>
 

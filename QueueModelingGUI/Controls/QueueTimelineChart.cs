@@ -13,24 +13,15 @@ namespace QueueModelingGUI.Controls
         public static readonly StyledProperty<IReadOnlyList<TimelinePoint>?> PointsProperty =
             AvaloniaProperty.Register<QueueTimelineChart, IReadOnlyList<TimelinePoint>?>(nameof(Points));
 
-        public static readonly StyledProperty<double> HorizonMinutesProperty =
-            AvaloniaProperty.Register<QueueTimelineChart, double>(nameof(HorizonMinutes), 480.0);
-
         static QueueTimelineChart()
         {
-            AffectsRender<QueueTimelineChart>(PointsProperty, HorizonMinutesProperty);
+            AffectsRender<QueueTimelineChart>(PointsProperty);
         }
 
         public IReadOnlyList<TimelinePoint>? Points
         {
             get => GetValue(PointsProperty);
             set => SetValue(PointsProperty, value);
-        }
-
-        public double HorizonMinutes
-        {
-            get => GetValue(HorizonMinutesProperty);
-            set => SetValue(HorizonMinutesProperty, value);
         }
 
         public override void Render(DrawingContext context)
@@ -74,7 +65,7 @@ namespace QueueModelingGUI.Controls
             }
 
             double maxY = 4.0;
-            double maxX = Math.Max(1.0, HorizonMinutes);
+            double maxX = 1.0;
             for (int i = 0; i < points.Count; i++)
             {
                 if (points[i].QueueLength > maxY) maxY = points[i].QueueLength;

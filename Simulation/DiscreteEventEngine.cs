@@ -7,6 +7,8 @@ namespace McDonaldsSimulation.Simulation
     public class SimResult
     {
         public int Arrived, Served, RemainingInSystem;
+        public int TargetArrivals;
+        public double CumulativeFrequency, ArrivalCutoffTime, CompletionTime;
         public double Lq, Ls, Wq, Ws, Rho;
     }
 
@@ -49,6 +51,8 @@ namespace McDonaldsSimulation.Simulation
     /// </summary>
     public sealed class DiscreteEventEngine
     {
+        public const int MaxSupportedArrivals = 1_000_000;
+
         private readonly struct SimEvent
         {
             public readonly double Time;
@@ -81,7 +85,7 @@ namespace McDonaldsSimulation.Simulation
         private double _cv2A;
         private double _cv2S;
         private int _numServers;
-        private double _horizonMin;
+        private int _targetArrivals;
 
         private int _nextCustomerId = 1;
         private int _arrived;
@@ -99,17 +103,28 @@ namespace McDonaldsSimulation.Simulation
         private double _completedBusyTime;
         private int _waitStartedCount;
         private double _sumWaitStarted;
+        private double _maxWaitTime;
+        private double _arrivalCutoffTime;
 
         public bool IsInitialized { get; private set; }
-        public bool IsCompleted => IsInitialized && CurrentTime >= _horizonMin;
+        public bool IsCompleted =>
+            IsInitialized &&
+            CumulativeFrequency >= 1.0 &&
+            _inSystem == 0 &&
+            _inQueue == 0 &&
+            _inService == 0 &&
+            _eventList.Count == 0;
         public double CurrentTime { get; private set; }
-        public double HorizonMin => _horizonMin;
+        public int TargetArrivals => _targetArrivals;
         public int NumServers => _numServers;
 
         public int Arrived => _arrived;
         public int Served => _served;
+        public double CumulativeFrequency =>
+            _targetArrivals > 0 ? Math.Clamp(_arrived / (double)_targetArrivals, 0.0, 1.0) : 0.0;
         public int CurrentQueueLength => _inQueue;
         public int MaxQueueLength => _maxQueueLength;
+        public double MaxWaitTime => _maxWaitTime;
         public int CurrentInService => _inService;
         public int CurrentInSystem => _inSystem;
         public int RemainingInSystem => _inSystem;
@@ -149,12 +164,12 @@ namespace McDonaldsSimulation.Simulation
             double cv2A,
             double cv2S,
             int numServers,
-            double horizonMin,
+            int targetArrivals,
             int seed)
         {
             var engine = new DiscreteEventEngine();
-            engine.Initialize(lambdaPerMin, muPerMin, cv2A, cv2S, numServers, horizonMin, seed);
-            engine.StepTo(horizonMin);
+            engine.Initialize(lambdaPerMin, muPerMin, cv2A, cv2S, numServers, targetArrivals, seed);
+            engine.RunToEnd();
             return engine.BuildSimResult();
         }
 
@@ -164,15 +179,28 @@ namespace McDonaldsSimulation.Simulation
             double cv2A,
             double cv2S,
             int numServers,
-            double horizonMin,
+            int targetArrivals,
             int seed)
         {
+            if (!double.IsFinite(lambdaPerMin) || lambdaPerMin <= 0)
+                throw new ArgumentOutOfRangeException(nameof(lambdaPerMin), "Arrival rate must be finite and positive.");
+            if (!double.IsFinite(muPerMin) || muPerMin <= 0)
+                throw new ArgumentOutOfRangeException(nameof(muPerMin), "Service rate must be finite and positive.");
+            if (!double.IsFinite(cv2A) || cv2A < 0)
+                throw new ArgumentOutOfRangeException(nameof(cv2A), "Arrival CV² must be finite and non-negative.");
+            if (!double.IsFinite(cv2S) || cv2S < 0)
+                throw new ArgumentOutOfRangeException(nameof(cv2S), "Service CV² must be finite and non-negative.");
+            if (targetArrivals < 1 || targetArrivals > MaxSupportedArrivals)
+                throw new ArgumentOutOfRangeException(
+                    nameof(targetArrivals),
+                    $"Target arrivals must be between 1 and {MaxSupportedArrivals}.");
+
             _lambdaPerMin = lambdaPerMin;
             _muPerMin = muPerMin;
             _cv2A = cv2A;
             _cv2S = cv2S;
             _numServers = Math.Max(1, numServers);
-            _horizonMin = Math.Max(1.0, horizonMin);
+            _targetArrivals = targetArrivals;
 
             _rng = new Random(seed);
             _eventList.Clear();
@@ -203,9 +231,11 @@ namespace McDonaldsSimulation.Simulation
             _completedBusyTime = 0.0;
             _waitStartedCount = 0;
             _sumWaitStarted = 0.0;
+            _maxWaitTime = 0.0;
+            _arrivalCutoffTime = 0.0;
             CurrentTime = 0.0;
 
-            double firstArr = SampleInterarrival(_rng, _lambdaPerMin, _cv2A);
+            double firstArr = SampleNextEventTime(0.0, SampleInterarrival(_rng, _lambdaPerMin, _cv2A));
             _eventList.Add(new SimEvent(firstArr, 0, _nextCustomerId++));
             _timeline.Add(new SimTimelineSample
             {
@@ -246,13 +276,16 @@ namespace McDonaldsSimulation.Simulation
             _completedBusyTime = 0.0;
             _waitStartedCount = 0;
             _sumWaitStarted = 0.0;
+            _maxWaitTime = 0.0;
+            _arrivalCutoffTime = 0.0;
         }
 
         public void StepTo(double targetTime)
         {
-            if (!IsInitialized) return;
-            double clampedTarget = Math.Min(targetTime, _horizonMin);
-            if (clampedTarget < CurrentTime) return;
+            if (!IsInitialized || IsCompleted) return;
+            if (!double.IsFinite(targetTime))
+                throw new ArgumentOutOfRangeException(nameof(targetTime), "Target time must be finite.");
+            if (targetTime < CurrentTime) return;
 
             while (_eventList.Count > 0)
             {
@@ -264,7 +297,7 @@ namespace McDonaldsSimulation.Simulation
                 }
 
                 var ev = _eventList[bestIdx];
-                if (ev.Time > clampedTarget)
+                if (ev.Time > targetTime)
                     break;
 
                 _eventList.RemoveAt(bestIdx);
@@ -274,10 +307,19 @@ namespace McDonaldsSimulation.Simulation
                     ProcessArrival(ev);
                 else
                     ProcessDeparture(ev);
+
+                if (IsCompleted)
+                {
+                    CurrentTime = ev.Time;
+                    break;
+                }
             }
 
-            IntegrateUntil(clampedTarget);
-            CurrentTime = clampedTarget;
+            if (!IsCompleted)
+            {
+                IntegrateUntil(targetTime);
+                CurrentTime = targetTime;
+            }
 
             for (int i = 0; i < _customerOrder.Count; i++)
                 _customerOrder[i].CurrentClock = CurrentTime;
@@ -298,20 +340,27 @@ namespace McDonaldsSimulation.Simulation
         public void RunToEnd()
         {
             if (!IsInitialized) return;
-            const int sampleSlices = 40;
-            double step = Math.Max(1.0, _horizonMin / sampleSlices);
-            while (CurrentTime < _horizonMin)
-                StepTo(Math.Min(_horizonMin, CurrentTime + step));
+            while (!IsCompleted)
+            {
+                if (_eventList.Count == 0)
+                    throw new InvalidOperationException("Simulation cannot complete: no events remain while customers are still active.");
+
+                double nextEventTime = _eventList[0].Time;
+                for (int i = 1; i < _eventList.Count; i++)
+                    nextEventTime = Math.Min(nextEventTime, _eventList[i].Time);
+
+                StepTo(nextEventTime);
+            }
         }
 
         public SimResult BuildSimResult()
         {
-            double lq = _horizonMin > 0 ? _areaQueue / _horizonMin : 0.0;
-            double ls = _horizonMin > 0 ? _areaSystem / _horizonMin : 0.0;
+            double lq = CurrentTime > 0 ? _areaQueue / CurrentTime : 0.0;
+            double ls = CurrentTime > 0 ? _areaSystem / CurrentTime : 0.0;
             double wq = _served > 0 ? _sumWaitCompleted / _served : 0.0;
             double ws = _served > 0 ? _sumSystemCompleted / _served : 0.0;
-            double rho = (_numServers > 0 && _horizonMin > 0)
-                ? _completedBusyTime / (_numServers * _horizonMin)
+            double rho = (_numServers > 0 && CurrentTime > 0)
+                ? _completedBusyTime / (_numServers * CurrentTime)
                 : 0.0;
 
             return new SimResult
@@ -319,6 +368,10 @@ namespace McDonaldsSimulation.Simulation
                 Arrived = _arrived,
                 Served = _served,
                 RemainingInSystem = _inSystem,
+                TargetArrivals = _targetArrivals,
+                CumulativeFrequency = CumulativeFrequency,
+                ArrivalCutoffTime = _arrivalCutoffTime,
+                CompletionTime = CurrentTime,
                 Lq = lq,
                 Ls = ls,
                 Wq = wq,
@@ -371,6 +424,8 @@ namespace McDonaldsSimulation.Simulation
         {
             _arrived++;
             _inSystem++;
+            if (_arrived == _targetArrivals)
+                _arrivalCutoffTime = ev.Time;
 
             var record = new SimCustomerEventRecord
             {
@@ -382,8 +437,11 @@ namespace McDonaldsSimulation.Simulation
             _customers[ev.CustomerId] = record;
             _customerOrder.Add(record);
 
-            double nextArr = ev.Time + SampleInterarrival(_rng, _lambdaPerMin, _cv2A);
-            _eventList.Add(new SimEvent(nextArr, 0, _nextCustomerId++));
+            if (_arrived < _targetArrivals)
+            {
+                double nextArr = SampleNextEventTime(ev.Time, SampleInterarrival(_rng, _lambdaPerMin, _cv2A));
+                _eventList.Add(new SimEvent(nextArr, 0, _nextCustomerId++));
+            }
 
             int freeServer = -1;
             for (int s = 0; s < _numServers; s++)
@@ -423,6 +481,7 @@ namespace McDonaldsSimulation.Simulation
                 {
                     double svcDuration = ev.Time - finished.ServiceStartTime.Value;
                     double waitDuration = finished.ServiceStartTime.Value - finished.ArrivalTime;
+                    _maxWaitTime = Math.Max(_maxWaitTime, waitDuration);
                     _completedBusyTime += svcDuration;
                     _sumWaitCompleted += waitDuration;
                     _sumServiceCompleted += svcDuration;
@@ -463,8 +522,17 @@ namespace McDonaldsSimulation.Simulation
             _sumWaitStarted += time - record.ArrivalTime;
 
             _serverCustomerId[serverIndex] = record.CustomerId;
-            _serverFreeAt[serverIndex] = time + svc;
-            _eventList.Add(new SimEvent(time + svc, 1, record.CustomerId, serverIndex));
+            _serverFreeAt[serverIndex] = SampleNextEventTime(time, svc);
+            _eventList.Add(new SimEvent(_serverFreeAt[serverIndex], 1, record.CustomerId, serverIndex));
+        }
+
+        private static double SampleNextEventTime(double currentTime, double duration)
+        {
+            double nextTime = currentTime + duration;
+            if (!double.IsFinite(duration) || duration <= 0 ||
+                !double.IsFinite(nextTime) || nextTime <= currentTime)
+                throw new InvalidOperationException("A sampled event time could not advance the simulation clock.");
+            return nextTime;
         }
 
         private static double SampleInterarrival(Random rng, double lambdaPerMin, double cv2)

@@ -7,8 +7,7 @@ namespace McDonaldsSimulation
 {
     internal class Program
     {
-        // Fixed simulation horizon (minutes). The old prompt was removed.
-        private const double DefaultSimulationMinutes = 480.0;
+        private const int DefaultTargetArrivals = 100;
 
         static void Main()
         {
@@ -80,17 +79,12 @@ namespace McDonaldsSimulation
             }
 
             
-            // ---- Simulation time prompt REMOVED ----
-            // The existing MM1Simulation constructor still requires a time argument,
-            // so a fixed default is supplied here.
-            //double time = DefaultSimulationMinutes;
-
-            // ---- Convert to per-minute rates for existing M/M/1 model ----
-              // ---- Convert to per-minute rates ----
+            // ---- Convert to per-minute rates ----
             double lambdaPerMin = ConvertRateToPerMinute(arrival.LambdaPerUnit, unit);
             double muPerMin     = ConvertRateToPerMinute(service.MuPerUnit, unit);
 
-            if (lambdaPerMin <= 0 || muPerMin <= 0)
+            if (!double.IsFinite(lambdaPerMin) || !double.IsFinite(muPerMin) ||
+                lambdaPerMin <= 0 || muPerMin <= 0)
             {
                 Console.WriteLine("⚠ Invalid derived rates. Exiting.");
                 return;
@@ -168,17 +162,20 @@ namespace McDonaldsSimulation
             var runSim = Console.ReadLine();
             if (string.IsNullOrWhiteSpace(runSim) || runSim.Trim().ToLower().StartsWith("y"))
             {
-                double simHorizon = DefaultSimulationMinutes;
+                int targetArrivals = ReadTargetArrivals();
                 int seed = Environment.TickCount;
 
                 var simResult = DiscreteEventEngine.Run(
-                    lambdaPerMin, muPerMin, cv2A, cv2S, numServers, simHorizon, seed);
+                    lambdaPerMin, muPerMin, cv2A, cv2S, numServers, targetArrivals, seed);
 
                 Console.WriteLine();
-                Console.WriteLine($"-- SIMULATION (horizon = {simHorizon:F1} min) --");
+                Console.WriteLine($"-- SIMULATION (target = {simResult.TargetArrivals} arrivals) --");
                 Console.WriteLine($"Customers arrived          : {simResult.Arrived}");
+                Console.WriteLine($"Cumulative frequency       : {simResult.CumulativeFrequency:P0}");
+                Console.WriteLine($"Arrival generation stopped : {simResult.ArrivalCutoffTime:F2} min");
                 Console.WriteLine($"Customers served           : {simResult.Served}");
                 Console.WriteLine($"Customers remaining in sys : {simResult.RemainingInSystem}");
+                Console.WriteLine($"Completion time            : {simResult.CompletionTime:F2} min");
                 Console.WriteLine($"Mean number in queue (Lq)  : {simResult.Lq:F4}");
                 Console.WriteLine($"Mean number in system (Ls) : {simResult.Ls:F4}");
                 Console.WriteLine($"Avg waiting time (Wq)      : {simResult.Wq:F4} min");
@@ -197,6 +194,24 @@ namespace McDonaldsSimulation
             else
             {
                 Console.WriteLine("Simulation skipped.");
+            }
+        }
+
+        private static int ReadTargetArrivals()
+        {
+            while (true)
+            {
+                Console.Write($"Target arrivals [{DefaultTargetArrivals}]: ");
+                var input = Console.ReadLine();
+                if (string.IsNullOrWhiteSpace(input))
+                    return DefaultTargetArrivals;
+
+                if (int.TryParse(input, out int target) &&
+                    target >= 1 &&
+                    target <= DiscreteEventEngine.MaxSupportedArrivals)
+                    return target;
+
+                Console.WriteLine($"Enter a whole number between 1 and {DiscreteEventEngine.MaxSupportedArrivals:N0}.");
             }
         }
 

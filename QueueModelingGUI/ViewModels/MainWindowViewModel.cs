@@ -125,7 +125,6 @@ namespace QueueModelingGUI.ViewModels
                     ArrivalInputA = "0.35";
                     SelectedServiceIndex = 4; // Direct Rate μ
                     ServiceInputA = "0.55";
-                    SimulationHorizon = "480";
                     break;
                 case 2: // Lunch Rush M/M/3
                     SelectedModelIndex = 1;
@@ -135,7 +134,6 @@ namespace QueueModelingGUI.ViewModels
                     ArrivalInputA = "1.20";
                     SelectedServiceIndex = 4;
                     ServiceInputA = "0.50";
-                    SimulationHorizon = "480";
                     break;
                 case 3: // Standard Shift M/G/2
                     SelectedModelIndex = 3;
@@ -146,7 +144,6 @@ namespace QueueModelingGUI.ViewModels
                     SelectedServiceIndex = 1; // Mean & Variance
                     ServiceInputA = "1.6";
                     ServiceInputB = "0.64";
-                    SimulationHorizon = "480";
                     break;
                 case 4: // Weekend Rush G/G/4
                     SelectedModelIndex = 7;
@@ -158,7 +155,6 @@ namespace QueueModelingGUI.ViewModels
                     SelectedServiceIndex = 1;
                     ServiceInputA = "2.1";
                     ServiceInputB = "0.90";
-                    SimulationHorizon = "480";
                     break;
             }
         }
@@ -398,11 +394,11 @@ namespace QueueModelingGUI.ViewModels
         // ============================================================
         // SIMULATION CONFIGURATION
         // ============================================================
-        private string _simulationHorizon = "480";
-        public string SimulationHorizon
+        private string _targetArrivals = "100";
+        public string TargetArrivals
         {
-            get => _simulationHorizon;
-            set { _simulationHorizon = value; OnPropertyChanged(); }
+            get => _targetArrivals;
+            set { _targetArrivals = value; OnPropertyChanged(); }
         }
 
         private string _simulationSeed = "42";
@@ -562,11 +558,18 @@ namespace QueueModelingGUI.ViewModels
             set { _simulationStatusLabel = value; OnPropertyChanged(); }
         }
 
-        private string _simulationClockDisplay = "0.0 / 480.0 min";
+        private string _simulationClockDisplay = "0.0 min elapsed";
         public string SimulationClockDisplay
         {
             get => _simulationClockDisplay;
             set { _simulationClockDisplay = value; OnPropertyChanged(); }
+        }
+
+        private string _cumulativeFrequencyDisplay = "0 / 100 arrivals (0%)";
+        public string CumulativeFrequencyDisplay
+        {
+            get => _cumulativeFrequencyDisplay;
+            set { _cumulativeFrequencyDisplay = value; OnPropertyChanged(); }
         }
 
         private double _simulationProgress;
@@ -574,13 +577,6 @@ namespace QueueModelingGUI.ViewModels
         {
             get => _simulationProgress;
             set { _simulationProgress = value; OnPropertyChanged(); }
-        }
-
-        private double _chartHorizonMinutes = 480.0;
-        public double ChartHorizonMinutes
-        {
-            get => _chartHorizonMinutes;
-            set { _chartHorizonMinutes = value; OnPropertyChanged(); }
         }
 
         // ============================================================
@@ -741,9 +737,11 @@ namespace QueueModelingGUI.ViewModels
             Calculate();
             if (HasError || _lastAnalyticalResult == null) return;
 
-            if (!TryRead(SimulationHorizon, out double horizonMin) || horizonMin <= 0 || horizonMin > 100000)
+            if (!int.TryParse(TargetArrivals, out int targetArrivals) ||
+                targetArrivals < 1 ||
+                targetArrivals > DiscreteEventEngine.MaxSupportedArrivals)
             {
-                ShowError("Simulation horizon must be between 1 and 100,000 minutes.");
+                ShowError($"Target arrivals must be a whole number between 1 and {DiscreteEventEngine.MaxSupportedArrivals:N0}.");
                 return;
             }
 
@@ -763,14 +761,13 @@ namespace QueueModelingGUI.ViewModels
             }
 
             _timer.Stop();
-            ChartHorizonMinutes = horizonMin;
             _simulator.Initialize(
                 _lastLambdaPerMin,
                 _lastMuPerMin,
                 _lastCv2A,
                 _lastCv2S,
                 _lastNumServers,
-                horizonMin,
+                targetArrivals,
                 seed);
 
             if (SelectedSpeedIndex == 3) // Instant
@@ -818,10 +815,12 @@ namespace QueueModelingGUI.ViewModels
             IsSimulationPaused = false;
             SimulationStatusLabel = "Ready";
 
-            double horizon = TryRead(SimulationHorizon, out double h) && h > 0 ? h : 480.0;
-            SimulationClockDisplay = $"0.0 / {horizon:F1} min";
+            int targetArrivals = int.TryParse(TargetArrivals, out int parsedTarget) && parsedTarget > 0
+                ? parsedTarget
+                : 100;
+            SimulationClockDisplay = "0.0 min elapsed";
+            CumulativeFrequencyDisplay = $"0 / {targetArrivals} arrivals (0%)";
             SimulationProgress = 0.0;
-            ChartHorizonMinutes = horizon;
 
             TotalCustomersDisplay = "0";
             ServedCustomersSubtext = "0 served · 0 in system";
@@ -869,12 +868,13 @@ namespace QueueModelingGUI.ViewModels
                 return;
             }
 
+            double meanInterarrival = 1.0 / _lastLambdaPerMin;
             double stepMinutes = SelectedSpeedIndex switch
             {
-                0 => Math.Max(0.25, _simulator.HorizonMin / 320.0), // Smooth
-                1 => Math.Max(1.0, _simulator.HorizonMin / 90.0),   // Fast 5x
-                2 => Math.Max(4.0, _simulator.HorizonMin / 25.0),   // Turbo 20x
-                _ => _simulator.HorizonMin
+                0 => Math.Max(0.01, meanInterarrival * 0.5), // Smooth
+                1 => Math.Max(0.05, meanInterarrival * 5.0), // Fast
+                2 => Math.Max(0.1, meanInterarrival * 20.0), // Turbo
+                _ => meanInterarrival
             };
 
             _simulator.StepTo(_simulator.CurrentTime + stepMinutes);
@@ -887,15 +887,19 @@ namespace QueueModelingGUI.ViewModels
                 IsSimulationPaused = false;
                 SimulationStatusLabel = "Completed";
             }
+            else if (_simulator.CumulativeFrequency >= 1.0)
+            {
+                SimulationStatusLabel = "Draining";
+            }
         }
 
         private void SyncSimulationToUI()
         {
             double t = _simulator.CurrentTime;
-            double horizon = _simulator.HorizonMin;
-
-            SimulationClockDisplay = $"{t:F1} / {horizon:F1} min";
-            SimulationProgress = horizon > 0 ? Math.Clamp((t / horizon) * 100.0, 0.0, 100.0) : 0.0;
+            SimulationClockDisplay = $"{t:F1} min elapsed";
+            SimulationProgress = _simulator.CumulativeFrequency * 100.0;
+            CumulativeFrequencyDisplay =
+                $"{_simulator.Arrived} / {_simulator.TargetArrivals} arrivals ({_simulator.CumulativeFrequency:P0})";
 
             TotalCustomersDisplay = _simulator.Arrived.ToString(CultureInfo.InvariantCulture);
             ServedCustomersSubtext = $"{_simulator.Served} served · {_simulator.CurrentInService} serving · {_simulator.CurrentQueueLength} queued";
@@ -1070,7 +1074,7 @@ namespace QueueModelingGUI.ViewModels
             SelectedServiceIndex = 4; // Direct Rate μ
             ServiceInputA = "0.55";
             ServiceInputB = "";
-            SimulationHorizon = "480";
+            TargetArrivals = "100";
             UseFixedSeed = true;
             SimulationSeed = "42";
             SelectedSpeedIndex = 1;
