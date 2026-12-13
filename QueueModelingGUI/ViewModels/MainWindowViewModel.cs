@@ -579,6 +579,34 @@ namespace QueueModelingGUI.ViewModels
             set { _simulationProgress = value; OnPropertyChanged(); }
         }
 
+        private IReadOnlyList<CustomerRecord> _ganttCustomers = Array.Empty<CustomerRecord>();
+        public IReadOnlyList<CustomerRecord> GanttCustomers
+        {
+            get => _ganttCustomers;
+            set { _ganttCustomers = value; OnPropertyChanged(); }
+        }
+
+        private double _ganttCurrentTime;
+        public double GanttCurrentTime
+        {
+            get => _ganttCurrentTime;
+            set { _ganttCurrentTime = value; OnPropertyChanged(); }
+        }
+
+        private double _ganttChartHeight = 120;
+        public double GanttChartHeight
+        {
+            get => _ganttChartHeight;
+            set { _ganttChartHeight = value; OnPropertyChanged(); }
+        }
+
+        private double _serverTimelineHeight = 120;
+        public double ServerTimelineHeight
+        {
+            get => _serverTimelineHeight;
+            set { _serverTimelineHeight = value; OnPropertyChanged(); }
+        }
+
         // ============================================================
         // CUSTOMER MANAGEMENT & COLLECTIONS
         // ============================================================
@@ -854,6 +882,10 @@ namespace QueueModelingGUI.ViewModels
             FilteredCustomers.Clear();
             ServerStatuses.Clear();
             TimelinePoints = Array.Empty<TimelinePoint>();
+            GanttCustomers = Array.Empty<CustomerRecord>();
+            GanttCurrentTime = 0;
+            GanttChartHeight = 120;
+            ServerTimelineHeight = 120;
             CustomerCountSummary = "No customers simulated yet.";
             OnPropertyChanged(nameof(HasServerStatuses));
             OnPropertyChanged(nameof(HasFilteredCustomers));
@@ -898,6 +930,7 @@ namespace QueueModelingGUI.ViewModels
             double t = _simulator.CurrentTime;
             SimulationClockDisplay = $"{t:F1} min elapsed";
             SimulationProgress = _simulator.CumulativeFrequency * 100.0;
+            GanttCurrentTime = t;
             CumulativeFrequencyDisplay =
                 $"{_simulator.Arrived} / {_simulator.TargetArrivals} arrivals ({_simulator.CumulativeFrequency:P0})";
 
@@ -928,6 +961,7 @@ namespace QueueModelingGUI.ViewModels
                     UtilizationPercent = srv.UtilizationPercent
                 });
             }
+            ServerTimelineHeight = Math.Max(120, 86 + ServerStatuses.Count * 50.0);
             OnPropertyChanged(nameof(HasServerStatuses));
 
             var timeline = new List<TimelinePoint>(_simulator.Timeline.Count);
@@ -945,6 +979,24 @@ namespace QueueModelingGUI.ViewModels
                 });
             }
             TimelinePoints = timeline;
+
+            var ganttCustomers = new List<CustomerRecord>(_simulator.Customers.Count);
+            foreach (var customer in _simulator.Customers)
+            {
+                ganttCustomers.Add(new CustomerRecord
+                {
+                    CustomerId = customer.CustomerId,
+                    ArrivalTime = customer.ArrivalTime,
+                    ServiceStartTime = customer.ServiceStartTime,
+                    ServiceCompletionTime = customer.ServiceCompletionTime,
+                    ServiceDuration = customer.ServiceDuration,
+                    ServerNumber = customer.ServerNumber,
+                    Status = customer.Status,
+                    CurrentClock = customer.CurrentClock
+                });
+            }
+            GanttCustomers = ganttCustomers;
+            GanttChartHeight = Math.Max(120, 76 + ganttCustomers.Count * 26.0);
             RefreshCustomerList();
 
             if (_lastAnalyticalResult != null)

@@ -694,12 +694,34 @@
                                 </Border>
                             </Grid>
 
-                            <!-- LIVE QUEUE TIMELINE CHART -->
+                            <!-- CUSTOMER ACTIVITY GANTT CHART -->
                             <Border Classes="card">
                                 <StackPanel Spacing="10">
-                                    <TextBlock Classes="sectionTitle" Text="LIVE QUEUE LENGTH TIMELINE"/>
-                                    <controls:QueueTimelineChart Height="230"
-                                                                 Points="{Binding TimelinePoints}"/>
+                                    <TextBlock Classes="sectionTitle" Text="CUSTOMER ACTIVITY GANTT CHART"/>
+                                    <ScrollViewer Height="360"
+                                                  HorizontalScrollBarVisibility="Auto"
+                                                  VerticalScrollBarVisibility="Auto">
+                                        <controls:CustomerGanttChart MinWidth="700"
+                                                                     Height="{Binding GanttChartHeight}"
+                                                                     Customers="{Binding GanttCustomers}"
+                                                                     CurrentTime="{Binding GanttCurrentTime}"/>
+                                    </ScrollViewer>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- SERVER UTILIZATION TIMELINE -->
+                            <Border Classes="card">
+                                <StackPanel Spacing="10">
+                                    <TextBlock Classes="sectionTitle" Text="SERVER UTILIZATION TIMELINE"/>
+                                    <ScrollViewer Height="320"
+                                                  HorizontalScrollBarVisibility="Auto"
+                                                  VerticalScrollBarVisibility="Auto">
+                                        <controls:ServerUtilizationTimelineChart MinWidth="700"
+                                                                                 Height="{Binding ServerTimelineHeight}"
+                                                                                 Servers="{Binding ServerStatuses}"
+                                                                                 Customers="{Binding GanttCustomers}"
+                                                                                 CurrentTime="{Binding GanttCurrentTime}"/>
+                                    </ScrollViewer>
                                 </StackPanel>
                             </Border>
 
